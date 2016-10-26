@@ -321,3 +321,171 @@ http://host:port/{layer name}/{zoom}/{column}/{row}.{extension}
 </tr>
 </tbody>
 </table>
+
+* **集成TileStache与mapnik**
+
+<img src="tsmap1.jpg"/><img src="tsmap2.jpg"/><img src="tsmap3.jpg"/><img src="tsmap4.jpg"/>
+
+tilestache.cfg可以配置为这样：
+```
+{
+  "cache":
+  {
+    "name": "Disk",
+    "path": "D:/Programs/OsmStack/tilestache/cache"
+  },
+  "layers": 
+  {
+    "osm":
+    {
+        "provider": {
+            "name": "mapnik", 
+            "mapfile": "file://D:/Programs/OsmStack/osm-carto/mapnik-style.xml",
+            "fonts" : "D:/Programs/OsmStack/mapnik/fonts"
+        },
+        "metatile" : {
+            "rows" : "4",
+            "columns" : "4",
+            "buffer" : "64"
+        },
+        "preview" : {
+            "lat" : "39.9396",
+            "lon" : "116.3488",
+            "zoom" : "12",
+            "ext" : "png"
+        }
+    }
+  }
+}
+```
+注意其中的mapfile对应的路径，必须从Windows路径格式改为URI形式，例如：D:\Programs\Osmstack 改为 file://D:/Programs/Osmstack<br/>
+tilestache.cfg改好后，启动TileStache Web服务，浏览器打开http://127.0.0.1:5539/osm/preview.html进行测试。
+
+* **绿化批处理脚本示意**
+
+在Windows下，可以参考下面三个脚本，分别完成地图服务器的初始化、启动、停止：
+
+init.bat
+```
+@echo off
+chcp 437
+pushd "%~dp0"
+ 
+set "OSMSTACK_HOME=%CD%"
+set "OSM_DIR=%OSMSTACK_HOME%\osm"
+set "MAPNIK_HOME=%OSMSTACK_HOME%\mapnik"
+set "PYTHON_HOME=%OSMSTACK_HOME%\python"
+set "PSQL_HOME=%OSMSTACK_HOME%\psql"
+set "OSM2PQSQL_HOME=%OSMSTACK_HOME%\osm2pgsql"
+set "PATH=%OSM2PQSQL_HOME%;%MAPNIK_HOME%\lib;%MAPNIK_HOME%\bin;%PSQL_HOME%\bin;%PYTHON_HOME%;%PYTHON_HOME%\Scripts;%PATH%"
+set "PYTHONPATH=%MAPNIK_HOME%\python\2.7\site-packages;%PYTHONPATH%"
+ 
+SET "PGDATA=%PSQL_HOME%\data"
+SET "PGDATABASE=postgres"
+SET "PGUSER=postgres"
+SET "PGPORT=5432"
+SET "PGLOCALEDIR=%PSQL_HOME%\share\locale"
+rem GIS databse name and owner
+SET "GISDATABASE=gis"
+SET "GISUSER=gisuser"
+ 
+echo ****** Prepare to initializing PostgreSQL  ****** 
+initdb -U %PGUSER% --auth=trust --auth-host=trust --auth-local=trust --pwprompt -E UTF8
+copy %PSQL_HOME%\postgresql.conf %PSQL_HOME%\data\postgresql.conf /y
+ 
+echo ****** Prepare to start PostgreSQL  ****** 
+pg_ctl -w -l %PSQL_HOME%\pgsql.log start
+ 
+echo ****** Creating user %GISUSER%  ****** 
+createuser -U %PGUSER% -P %GISUSER%
+echo ****** Creating database %GISDATABASE%  ****** 
+createdb -U %PGUSER% -E UTF8 -O %GISUSER% %GISDATABASE%
+echo ****** Installing procedural language into %GISDATABASE%  ****** 
+createlang -U %PGUSER% plpgsql %GISDATABASE%
+echo ****** Activating PostGIS for %GISDATABASE%  ****** 
+ 
+psql -U %PGUSER% -d %GISDATABASE% -f "%PSQL_HOME%\share\contrib\postgis-2.1\postgis.sql"
+psql -U %PGUSER% -d %GISDATABASE% -f "%PSQL_HOME%\share\contrib\postgis-2.1\spatial_ref_sys.sql"
+rem After the activation, the following command should list the tables geometry_columns and spatial_ref_sys:
+psql --username=%GISUSER% --dbname=%GISDATABASE% --command="\d"
+ 
+echo ****** Installing extension hstore for %GISDATABASE%  ****** 
+echo create extension hstore; | psql -U %PGUSER% -d %GISDATABASE%
+ 
+ 
+echo ****** Import OSM data into %GISDATABASE%  ****** 
+echo Please input osm package name ( without suffix '.osm.bz2' ), Press Enter to skip : 
+set /p OSM_NAME=
+if defined OSM_NAME (
+    osm2pgsql -c -d gis -U %PGUSER% -H localhost -P %PGPORT%  --hstore -S %OSM2PQSQL_HOME%\openstreetmap-carto.style  -C 600 %OSM_DIR%\%OSM_NAME%.osm.bz2
+)
+ 
+echo ****** Processing TilesTache config file ****** 
+set __OSM_PATH=%~p0
+set __OSM_PATH=%__OSM_PATH:\=/%
+python "tilestache/generate-cfg.py" %__OSM_PATH%
+ 
+echo ****** Prepare to stop PostgreSQL  ****** 
+pg_ctl -w stop
+ 
+:end
+```
+
+startup.bat
+```
+@echo off
+chcp 437
+pushd "%~dp0"
+ 
+set "OSMSTACK_HOME=%CD%"
+set "OSM_DIR=%OSMSTACK_HOME%\osm"
+set "MAPNIK_HOME=%OSMSTACK_HOME%\mapnik"
+set "PYTHON_HOME=%OSMSTACK_HOME%\python"
+set "PSQL_HOME=%OSMSTACK_HOME%\psql"
+set "OSM2PQSQL_HOME=%OSMSTACK_HOME%\osm2pgsql"
+set "PATH=%OSM2PQSQL_HOME%;%MAPNIK_HOME%\lib;%MAPNIK_HOME%\bin;%PSQL_HOME%\bin;%PYTHON_HOME%;%PYTHON_HOME%\Scripts;%PATH%"
+set "PYTHONPATH=%MAPNIK_HOME%\python\2.7\site-packages;%PYTHONPATH%"
+ 
+ 
+SET "PGDATA=%PSQL_HOME%\data"
+SET "PGDATABASE=postgres"
+SET "PGUSER=postgres"
+SET "PGPORT=5432"
+SET "PGLOCALEDIR=%PSQL_HOME%\share\locale"
+ 
+echo ****** Prepare to start PostgreSQL  ****** 
+pg_ctl  -w  -l%PSQL_HOME%\pgsql.log start
+ 
+echo ****** Prepare to start TileStache  ****** 
+SET "TILE_STACHE_SCR=%PYTHON_HOME%\Scripts\tilestache-server.py"
+ 
+python "%TILE_STACHE_SCR:\=/%"  -i 0.0.0.0 -p 5539 -c tilestache/osm.cfg
+```
+
+shutdown.bat
+```
+@echo off
+chcp 437
+pushd "%~dp0"
+ 
+set "OSMSTACK_HOME=%CD%"
+set "MAPNIK_HOME=%OSMSTACK_HOME%\mapnik"
+set "PYTHON_HOME=%OSMSTACK_HOME%\python"
+set "PSQL_HOME=%OSMSTACK_HOME%\psql"
+set "PATH=%MAPNIK_HOME%\lib;%MAPNIK_HOME%\bin;%PSQL_HOME%\bin;%PYTHON_HOME%;%PATH%"
+ 
+SET "PGDATA=%PSQL_HOME%\data"
+SET "PGDATABASE=postgres"
+SET "PGUSER=postgres"
+SET "PGPORT=5432"
+SET "PGLOCALEDIR=%PSQL_HOME%\share\locale"
+ 
+echo ****** Prepare to stop PostgreSQL  ****** 
+pg_ctl -w stop
+```
+
+
+> 以下是着重要学习的！！！
+
+## 通过前端API使用OSM瓦片
+
