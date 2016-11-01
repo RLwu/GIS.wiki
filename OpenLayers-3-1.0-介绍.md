@@ -13,8 +13,8 @@ OpenLayers 3简称ol3，它是一个开源的Web GIS引擎，使用了JavaScript
 ## 代码规范
 
 * OpenLayers 3采用面向对象的编程范式，类在API中随处可见，比如ol.Map，ol.View等等。如果你有面向对象的思维，将较为容易的理解API及使用。
-* OpenLayers 3采用包管理的方式管理代码，比如layer的包名为ol.layer，命名方式类似于JAVA的包名。这源于OpenLayers 3采用了Google的Closure库。
-* OpenLayers 3采用驼峰式(Camel-Case)命名，变量名采用小驼峰命名，类名使用大驼峰命名。
+* OpenLayers 3采用包管理的方式管理代码，比如layer的包名为ol.layer，命名方式类似于JAVA的包名。这源于OpenLayers 3采用了Google的[Closure库](https://developers.google.com/closure/library/)。
+* OpenLayers 3采用[驼峰式(Camel-Case)命名](http://baike.baidu.com/link?url=-N6ZFy7Q1645xbSZxDwv6CEluYjnBX2mn8hA3cabF0VNZiHnrPyRonRAqEr4GYXBte0GH0BzaIkZOFQFatV5tK)，变量名采用小驼峰命名，类名使用大驼峰命名。
 
 ## 资源
 
