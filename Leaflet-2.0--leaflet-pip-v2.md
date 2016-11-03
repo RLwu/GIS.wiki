@@ -13,10 +13,10 @@
 ### demo
 
 * leaflet-pip
-![leaflet-pip](https://raw.githubusercontent.com/RLwu/Vue-leaflet/master/images/leaflet-pip.png)
+![leaflet-pip](https://raw.githubusercontent.com/RLwu/GIS/master/images/leaflet-pip.png)
 
 * leaflet-pip-v2
-![leaflet-pip-v2](https://raw.githubusercontent.com/RLwu/Vue-leaflet/master/images/leaflet-pip-v2.png)
+![leaflet-pip-v2](https://raw.githubusercontent.com/RLwu/GIS/master/images/leaflet-pip-v2.png)
 
 不难看出，leaflet-pip的本意是通过点选择面，与点产生包含关系的多边形被选择，将其设置为红色。
 
